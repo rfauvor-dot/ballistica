@@ -1200,3 +1200,38 @@ detail -> name filled in, and maybe always offer the third detail (not
 only on a clash).
 
 Status: not started; Rick wants to discuss first. Lenses: Build, Marketing.
+
+---
+
+## Part two: energy in foot-pounds and a transonic warning (Rick, 2026-11-28)
+
+**Built, held back on purpose.** Rick: keep it on its own branch, don't
+merge; part one (what the beta testers get) stays as it is. Branch
+`energy-transonic`, commit `cbb5981`, pushed to GitHub, all tests passing
+(784) and engine parity 11/11. Not on `main`, not on `staging`.
+
+What it does:
+- **Energy**: grains x fps squared / 450,240, the number in every
+  reloading manual. Shown beside the speed on the firing solution screen
+  ("1644 fps at 500 yd (Mach 1.47) · 462 ft-lb") and as a column in the
+  table. Spoken only when asked ("what's my energy at 500?", "energy at
+  the muzzle"); the normal spoken solution stays elevation and windage.
+- **Transonic warning**: when the target is within about 100 yards of
+  where the load goes subsonic, or past it, one heads-up follows the
+  spoken solution: "Heads up, this load goes subsonic around 950 yards
+  today. Expect it to be less stable from about 900 to 1000." Uses the
+  day's weather and the load's BC. The "less stable" band is Mach 1.05
+  to 0.95, rounded to 25 yards. Loads that start subsonic never get it.
+  It replaces the old "Past supersonic range, so treat that as
+  approximate."
+
+Rick's example that started it: a 75 grain .223/5.56 at 2750 fps goes
+subsonic around 950 yards in Boise air (sea level: closer to 870-940).
+
+Not done in part two: there is no on-screen range card (the table is a
+typed command only), and the transonic warning is spoken, not shown on
+screen. Both are natural next steps.
+
+Status: waiting for Rick to say when part two goes in. When it does:
+rebase the branch on `main`, rerun the tests, push it to `staging` for
+him to try, then merge. Lenses: Build, Marketing.
