@@ -53,16 +53,16 @@ def test_voice_solution_past_reach_says_so(cli):
 def test_supersonic_load_gone_subsonic_gets_a_caution(cli):
     near = cli.handle("drop at 300 yards")
     far = cli.handle("drop at 1400 yards")
-    assert "approximate" not in near
+    assert "subsonic" not in near
     assert far.startswith("Solution, 1400 yards.")
-    assert far.endswith("Past supersonic range, so treat that as approximate.")
+    assert "Heads up, this load goes subsonic around" in far
 
 
 def test_a_load_that_starts_subsonic_gets_no_caution(cli):
     rifle = cli.store.get_active_rifle()
     rifle.add_load(Load(name="subs", bullet_weight_gr=220, bc=0.6, drag_model="G1",
                         muzzle_velocity_fps=1020, zero_distance_yd=50))
-    assert "approximate" not in cli.handle("drop at 200 yards")
+    assert "subsonic" not in cli.handle("drop at 200 yards")
 
 
 # ---------------------------------------------------------------- 4. CSP

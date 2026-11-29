@@ -1616,8 +1616,14 @@ solveBtn.addEventListener('click', async () => {
     document.getElementById('windIn').textContent = r.windage_in.toFixed(1) + ' in';
     document.getElementById('windSub').textContent =
       r.windage_mrad.toFixed(2) + ' mrad  /  ' + r.windage_clicks.toFixed(1) + ' clicks';
+    // Energy beside the speed (Rick, 2026-11-28): grains x fps^2 / 450,240,
+    // the same as ballistica/downrange.py's energy_ft_lb. Left off when the
+    // load has no bullet weight saved.
+    const energy = load.bullet_weight_gr > 0
+      ? '  ·  ' + Math.round(load.bullet_weight_gr * r.velocity_fps * r.velocity_fps / 450240).toLocaleString() + ' ft-lb'
+      : '';
     document.getElementById('velMeta').textContent =
-      r.velocity_fps.toFixed(0) + ' fps at ' + r.range_yd.toFixed(0) + ' yd (Mach ' + r.mach.toFixed(2) + ')';
+      r.velocity_fps.toFixed(0) + ' fps at ' + r.range_yd.toFixed(0) + ' yd (Mach ' + r.mach.toFixed(2) + ')' + energy;
     resultEl.style.display = 'block';
   } catch (e) {
     flash(calcError, e.message);

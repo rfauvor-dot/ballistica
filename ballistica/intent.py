@@ -158,10 +158,25 @@ _TOOLS = [
                         "field -- that's update_load_field, never a solution request, even though a "
                         "yardage is stated. The signal is 'zero' -- a distance stated as a zero "
                         "correction is a different thing from a distance stated as where to compute "
-                        "a solution.",
+                        "a solution. A question about ENERGY or foot-pounds at a distance is "
+                        "get_energy_at_range, not this.",
         "input_schema": {
             "type": "object",
             "properties": {"range_yd": {"type": "number", "description": "Target distance in yards"}},
+            "required": ["range_yd"],
+        },
+    },
+    {
+        "name": "get_energy_at_range",
+        "description": "The bullet's energy in foot-pounds (and its speed) at a distance, for the "
+                        "active load -- 'what's my energy at 500', 'how many foot-pounds at 300 "
+                        "yards', 'how much energy is left at 800'. Muzzle energy is range_yd 0. "
+                        "Only for questions that ask about energy or foot-pounds; a plain "
+                        "solution request is get_drop_at_range.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"range_yd": {"type": "number",
+                                        "description": "Distance in yards; 0 for the muzzle"}},
             "required": ["range_yd"],
         },
     },

@@ -38,6 +38,7 @@ from .rifle_names import (
 )
 from .narrowing import _spoken_numbers, rifle_barrel
 from .shared_loads import family_label, is_estimate, share_into, share_load, spoken_estimate_note
+from .downrange import energy_ft_lb, transonic_warning
 from .reporting import format_table_text, report_for_point, report_table
 from .trajectory import TrajectorySolver, WindCondition
 from .units import moa_to_mrad
@@ -656,7 +657,7 @@ _CONDITION_BOUNDS = {
     "humidity_pct": (0.0, 100.0, "a humidity"),
 }
 # Muzzle Mach above which a load counts as a supersonic one for the
-# "past supersonic range" caution in _drop_at().
+# transonic heads-up in _drop_at().
 _SUPERSONIC_LOAD_MACH = 1.1
 _WARN_SPREAD_FRACTION = 0.05
 
@@ -1382,6 +1383,10 @@ class BallisticaCLI:
             return (f"You have {len(loads)} loads on the {rifle.name}"
                     + (f", in {weights} grain." if weights else "."))
 
+        m = re.search(r"\benergy at (?:the )?(muzzle|[\d.]+)\s*(?:yd|yard|yards)?\b", low)
+        if m:
+            return self._energy_at(0.0 if m.group(1) == "muzzle" else float(m.group(1)))
+
         m = re.search(r"drop at ([\d.]+)\s*(?:yd|yard|yards)", low)
         if m:
             return self._drop_at_applying_embedded_wind(float(m.group(1)), low)
@@ -1571,7 +1576,7 @@ class BallisticaCLI:
         # its real message, same as every deterministic regex path above
         # already does by not catching KeyError/ValueError at all.
         try:
-            if name == "get_drop_at_range":
+            if name in ("get_drop_at_range", "get_energy_at_range"):
                 range_yd = float(args["range_yd"])
             elif name == "switch_load":
                 load_query = str(args["query"])
@@ -1610,6 +1615,8 @@ class BallisticaCLI:
 
         if name == "get_drop_at_range":
             return self._drop_at(range_yd)
+        if name == "get_energy_at_range":
+            return self._energy_at(range_yd)
         if name == "switch_load":
             return self._switch_load(load_query)
         if name == "switch_rifle":
@@ -3858,19 +3865,41 @@ class BallisticaCLI:
         # gives TTS a natural pause between elevation and windage instead
         # of both numbers running together.
         self._last_reply_is_readout = True
-        # A load that leaves the muzzle supersonic but has gone subsonic by
-        # the target is past where a G1/G7 point-mass prediction holds up
-        # well. Said once, after the numbers. Loads that are subsonic from
-        # the muzzle (pistol, 300 Blackout subs) never trigger it.
+        # A supersonic load near or past where it goes subsonic gets one
+        # heads-up after the numbers (Rick, 2026-11-28): where it crosses
+        # today, and the yardages it's likely to be less stable over --
+        # where a G1/G7 prediction also holds up least well. It replaced a
+        # bare "past supersonic range, treat that as approximate", which
+        # only came once the target was already past it. Loads that are
+        # subsonic from the muzzle (pistol, 300 Blackout subs) never get it.
         caution = ""
         muzzle_mach = load.muzzle_velocity_fps / solver.atmosphere.speed_of_sound_fps()
-        if muzzle_mach > _SUPERSONIC_LOAD_MACH and point.mach < 1.0:
-            caution = " Past supersonic range, so treat that as approximate."
+        if muzzle_mach > _SUPERSONIC_LOAD_MACH:
+            warning = transonic_warning(solver, load.zero_distance_yd, range_yd, point.mach)
+            if warning:
+                caution = " " + warning
         if is_estimate(load):
             caution += " Speed is an estimate."
         return (f"Solution, {r.range_yd:.0f} yards. "
                 f"Elevation, {elev_dir} {abs(elev_val):.1f} {unit_word}. "
                 f"Windage, {wind_dir} {abs(wind_val):.1f} {unit_word}.{caution}")
+
+    def _energy_at(self, range_yd: float) -> str:
+        """Only when asked (Rick, 2026-11-28): the spoken firing solution
+        stays elevation and windage. 0 yards is the muzzle."""
+        if range_yd < 0:
+            return "I didn't catch a distance -- say it again."
+        solver, rifle, load = self.solver()
+        if not load.bullet_weight_gr or load.bullet_weight_gr <= 0:
+            return (f"I don't have a bullet weight for the {load.name}, so I can't work out "
+                    f"its energy. What does the bullet weigh, in grains?")
+        point = solver.at_range(load.zero_distance_yd, range_yd)
+        energy = energy_ft_lb(load.bullet_weight_gr, point.velocity_fps)
+        self._last_reply_is_readout = True
+        where = "At the muzzle" if range_yd == 0 else f"At {range_yd:.0f} yards"
+        estimate = " Speed is an estimate." if is_estimate(load) else ""
+        return (f"{where}, {energy:,.0f} foot-pounds, "
+                f"{point.velocity_fps:,.0f} feet per second.{estimate}")
 
     def _repeat(self, part: str) -> str:
         s = self._last_solution
@@ -3890,7 +3919,7 @@ class BallisticaCLI:
         points = solver.drop_table(load.zero_distance_yd, max_range_yd, step_yd)
         reports = report_table(points, rifle.click_value_mrad)
         self._last_reply_is_readout = True
-        return format_table_text(reports)
+        return format_table_text(reports, load.bullet_weight_gr)
 
     def _minimum_spread_zero(self, max_range_yd: float) -> str:
         solver, rifle, load = self.solver()
